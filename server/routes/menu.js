@@ -1,4 +1,5 @@
 const express = require('express');
+const { Op } = require('sequelize');
 const MenuItem = require('../models/MenuItem');
 const router = express.Router();
 
@@ -6,10 +7,10 @@ const router = express.Router();
 router.get('/', async (req, res) => {
   try {
     const { category, search } = req.query;
-    let query = {};
-    if (category && category !== 'all') query.category = category;
-    if (search) query.name = { $regex: search, $options: 'i' };
-    const items = await MenuItem.find(query);
+    const where = {};
+    if (category && category !== 'all') where.category = category;
+    if (search) where.name = { [Op.iLike]: `%${search}%` };
+    const items = await MenuItem.findAll({ where });
     res.json(items);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -19,8 +20,7 @@ router.get('/', async (req, res) => {
 // Create menu item (admin)
 router.post('/', async (req, res) => {
   try {
-    const item = new MenuItem(req.body);
-    await item.save();
+    const item = await MenuItem.create(req.body);
     res.status(201).json(item);
   } catch (err) {
     res.status(400).json({ error: err.message });
@@ -30,7 +30,9 @@ router.post('/', async (req, res) => {
 // Update availability/status
 router.put('/:id', async (req, res) => {
   try {
-    const item = await MenuItem.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const item = await MenuItem.findByPk(req.params.id);
+    if (!item) return res.status(404).json({ error: 'Item not found' });
+    await item.update(req.body);
     res.json(item);
   } catch (err) {
     res.status(400).json({ error: err.message });

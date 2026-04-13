@@ -1,19 +1,57 @@
-const mongoose = require('mongoose');
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/database');
+const User = require('./User');
+const MenuItem = require('./MenuItem');
 
-const orderSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  items: [{
-    menuItemId: { type: mongoose.Schema.Types.ObjectId, ref: 'MenuItem' },
-    quantity: Number,
-    price: Number
-  }],
-  totalAmount: { type: Number, required: true },
-  token: { type: String, unique: true },
-  status: { type: String, enum: ['pending', 'preparing', 'ready', 'delivered'], default: 'pending' },
-  pickupSlot: Date,
-  paymentId: String,
-  position: Number, // Queue position
-  createdAt: { type: Date, default: Date.now }
+const Order = sequelize.define('Order', {
+  id: {
+    type: DataTypes.INTEGER,
+    autoIncrement: true,
+    primaryKey: true
+  },
+  userId: {
+    type: DataTypes.INTEGER,
+    allowNull: false,
+    references: { model: 'users', key: 'id' }
+  },
+  // Stored as a JSON array: [{ menuItemId, quantity, price }, ...]
+  items: {
+    type: DataTypes.JSONB,
+    allowNull: false,
+    defaultValue: []
+  },
+  totalAmount: {
+    type: DataTypes.FLOAT,
+    allowNull: false
+  },
+  token: {
+    type: DataTypes.STRING,
+    unique: true
+  },
+  status: {
+    type: DataTypes.ENUM('pending', 'preparing', 'ready', 'delivered'),
+    defaultValue: 'pending'
+  },
+  pickupSlot: {
+    type: DataTypes.DATE,
+    allowNull: true
+  },
+  paymentId: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  position: {
+    type: DataTypes.INTEGER,
+    allowNull: true
+  }
+}, {
+  tableName: 'orders',
+  timestamps: true,
+  updatedAt: false
 });
 
-module.exports = mongoose.model('Order', orderSchema);
+// Associations
+Order.belongsTo(User, { foreignKey: 'userId', as: 'user' });
+User.hasMany(Order, { foreignKey: 'userId', as: 'orders' });
+
+module.exports = Order;

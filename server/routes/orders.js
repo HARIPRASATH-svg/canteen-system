@@ -1,6 +1,8 @@
 const express = require('express');
+const { Op } = require('sequelize');
 const Order = require('../models/Order');
 const MenuItem = require('../models/MenuItem');
+const User = require('../models/User');
 const Razorpay = require('razorpay');
 const crypto = require('crypto');
 const router = express.Router();
@@ -19,23 +21,25 @@ router.post('/', async (req, res) => {
     const { items, pickupSlot } = req.body;
     let total = 0;
     for (let item of items) {
-      const menuItem = await MenuItem.findById(item.menuItemId);
-      if (!menuItem.available) return res.status(400).json({ error: 'Item unavailable' });
+      const menuItem = await MenuItem.findByPk(item.menuItemId);
+      if (!menuItem || !menuItem.available) return res.status(400).json({ error: 'Item unavailable' });
       total += menuItem.price * item.quantity;
     }
 
     // Generate token e.g. TKN-0001 (daily reset logic later)
-    const tokenCount = await Order.countDocuments({ createdAt: { $gte: new Date().setHours(0,0,0,0) } });
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+    const tokenCount = await Order.count({ where: { createdAt: { [Op.gte]: startOfDay } } });
     const token = `TKN-${String(tokenCount + 1).padStart(4, '0')}`;
 
-    const order = new Order({ 
+    const order = await Order.create({
       userId: req.user.userId, // From middleware
-      items, 
+      items,
       totalAmount: total,
       token,
-      pickupSlot 
+      pickupSlot,
+      position: tokenCount + 1
     });
-    await order.save();
 
     // Razorpay order (dummy if no keys)
     let razorOrder = { id: 'dummy_order_id' };
@@ -43,7 +47,7 @@ router.post('/', async (req, res) => {
       razorOrder = await rzp.orders.create({
         amount: total * 100,
         currency: 'INR',
-        receipt: order._id.toString()
+        receipt: order.id.toString()
       });
     }
 
@@ -58,16 +62,32 @@ router.post('/', async (req, res) => {
 
 // Get user orders
 router.get('/my', async (req, res) => {
-  const orders = await Order.find({ userId: req.user.userId }).populate('items.menuItemId').sort({ createdAt: -1 });
-  res.json(orders);
+  try {
+    const orders = await Order.findAll({
+      where: { userId: req.user.userId },
+      include: [{ model: User, as: 'user', attributes: ['id', 'email', 'studentId'] }],
+      order: [['createdAt', 'DESC']]
+    });
+    res.json(orders);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // Update status (staff)
 router.put('/:id/status', async (req, res) => {
-  const { status } = req.body;
-  const order = await Order.findByIdAndUpdate(req.params.id, { status }, { new: true }).populate('items.menuItemId');
-  req.app.get('io').to(order.token).emit('statusUpdate', { status });
-  res.json(order);
+  try {
+    const { status } = req.body;
+    const order = await Order.findByPk(req.params.id, {
+      include: [{ model: User, as: 'user', attributes: ['id', 'email', 'studentId'] }]
+    });
+    if (!order) return res.status(404).json({ error: 'Order not found' });
+    await order.update({ status });
+    req.app.get('io').to(order.token).emit('statusUpdate', { status });
+    res.json(order);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 module.exports = router;

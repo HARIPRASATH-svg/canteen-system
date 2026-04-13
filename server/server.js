@@ -1,9 +1,11 @@
 require('dotenv').config();
 const express = require('express');
-const mongoose = require('mongoose');
 const cors = require('cors');
 const http = require('http');
 const socketIo = require('socket.io');
+const sequelize = require('./config/database');
+// Import models so associations are registered before sync
+require('./models/Order');
 const authRoutes = require('./routes/auth');
 const menuRoutes = require('./routes/menu');
 const orderRoutes = require('./routes/orders');
@@ -19,10 +21,17 @@ const io = socketIo(server, {
 app.use(cors({ origin: 'http://localhost:5173' }));
 app.use(express.json());
 
-// DB Connect
-mongoose.connect(process.env.MONGODB_URI || 'mongodb://localhost:27017/queueless_canteen')
-  .then(() => console.log('MongoDB connected'))
-  .catch(err => console.log(err));
+// DB Connect & sync tables
+sequelize.authenticate()
+  .then(() => {
+    console.log('PostgreSQL connected');
+    return sequelize.sync({ alter: true });
+  })
+  .then(() => console.log('Database tables synced'))
+  .catch(err => {
+    console.error('Database connection error:', err);
+    process.exit(1);
+  });
 
 // Socket for real-time
 io.on('connection', (socket) => {

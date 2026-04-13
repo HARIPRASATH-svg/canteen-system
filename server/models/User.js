@@ -1,11 +1,33 @@
-const mongoose = require('mongoose');
+const { DataTypes } = require('sequelize');
+const sequelize = require('../config/database');
 
-const userSchema = new mongoose.Schema({
-  email: { type: String, required: true, unique: true },
-  password: { type: String, required: true },
-  studentId: { type: String },
-  role: { type: String, enum: ['student', 'staff', 'admin'], default: 'student' },
-  createdAt: { type: Date, default: Date.now }
+const User = sequelize.define('User', {
+  id: {
+    type: DataTypes.INTEGER,
+    autoIncrement: true,
+    primaryKey: true
+  },
+  email: {
+    type: DataTypes.STRING,
+    allowNull: false,
+    unique: true
+  },
+  password: {
+    type: DataTypes.STRING,
+    allowNull: false
+  },
+  studentId: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  role: {
+    type: DataTypes.ENUM('student', 'staff', 'admin'),
+    defaultValue: 'student'
+  }
+}, {
+  tableName: 'users',
+  timestamps: true,
+  updatedAt: false
 });
 
-module.exports = mongoose.model('User', userSchema);
+module.exports = User;

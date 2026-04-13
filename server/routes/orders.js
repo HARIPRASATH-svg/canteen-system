@@ -4,7 +4,7 @@ const MenuItem = require('../models/MenuItem');
 const Razorpay = require('razorpay');
 const crypto = require('crypto');
 const router = express.Router();
-const io = require('../../server').io; // Wait, fix later
+const io = require('../server').io;
 
 let rzp = null;
 if (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) {

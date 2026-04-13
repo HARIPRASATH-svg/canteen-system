@@ -4,7 +4,6 @@ const MenuItem = require('../models/MenuItem');
 const Razorpay = require('razorpay');
 const crypto = require('crypto');
 const router = express.Router();
-const io = require('../server').io;
 
 let rzp = null;
 if (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) {
@@ -49,7 +48,7 @@ router.post('/', async (req, res) => {
     }
 
     // Socket notify new order
-    // io.emit('newOrder', { token, position: tokenCount + 1 });
+    req.app.get('io').emit('newOrder', { token, position: tokenCount + 1 });
 
     res.json({ order, razorpay_order_id: razorOrder.id, token });
   } catch (err) {
@@ -67,7 +66,7 @@ router.get('/my', async (req, res) => {
 router.put('/:id/status', async (req, res) => {
   const { status } = req.body;
   const order = await Order.findByIdAndUpdate(req.params.id, { status }, { new: true }).populate('items.menuItemId');
-  // io.to(order.token).emit('statusUpdate', { status });
+  req.app.get('io').to(order.token).emit('statusUpdate', { status });
   res.json(order);
 });
 
